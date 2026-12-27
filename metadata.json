@@ -1,0 +1,6 @@
+{
+  "name": "Clean Studio",
+  "description": "Applicazione mobile premium per la pulizia, l'ottimizzazione e l'analisi visiva dello spazio di archiviazione su iOS e Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

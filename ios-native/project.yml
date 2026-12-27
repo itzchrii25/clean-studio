@@ -1,0 +1,22 @@
+name: CleanStudio
+options:
+  bundleIdPrefix: com.cleanstudio
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  CleanStudio:
+    type: application
+    platform: iOS
+    sources:
+      - CleanStudioHost
+      - CleanStudioKit
+      - path: ../dist
+        type: folder
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.cleanstudio.app
+      INFOPLIST_FILE: Info.plist
+      TARGETED_DEVICE_FAMILY: "1"
+      SUPPORTS_MACCATALYST: NO
+      GENERATE_INFOPLIST_FILE: NO
+      SWIFT_VERSION: "5.9"
+      CODE_SIGN_STYLE: Automatic

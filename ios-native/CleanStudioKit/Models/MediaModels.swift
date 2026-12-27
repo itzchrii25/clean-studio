@@ -1,0 +1,109 @@
+import Foundation
+
+/// NOTA DI VERIFICA: Su Windows questi file sono verificati solo staticamente.
+/// La compilazione definitiva e l'esecuzione richiedono macOS / Xcode e un iPhone reale.
+///
+/// Modelli Codable allineati 1:1 ai contratti TypeScript in `src/modules/contracts.ts`.
+public enum CSPhotoPermissionStatus: String, Codable, Sendable {
+    case notDetermined = "not_determined"
+    case authorized
+    case limited
+    case denied
+    case restricted
+    case unavailable
+}
+
+public struct CSMediaAsset: Codable, Sendable, Equatable {
+    public let localIdentifier: String
+    public let mediaType: String // "image" | "video"
+    public let filename: String
+    public let byteSize: Int64
+    public let pixelWidth: Int
+    public let pixelHeight: Int
+    public let creationDateIso: String?
+    public let isScreenshot: Bool
+    public let isBurst: Bool
+    public let isFavorite: Bool
+    public let thumbnailDataUrl: String?
+    public let sha256Hash: String?
+    public let visionFeaturePrintBase64: String?
+    public let blurVariance: Double?
+}
+
+public struct CSVideoAsset: Codable, Sendable, Equatable {
+    public let localIdentifier: String
+    public let mediaType: String // "video"
+    public let filename: String
+    public let byteSize: Int64
+    public let pixelWidth: Int
+    public let pixelHeight: Int
+    public let creationDateIso: String?
+    public let isScreenshot: Bool
+    public let isBurst: Bool
+    public let isFavorite: Bool
+    public let thumbnailDataUrl: String?
+    public let durationSeconds: Double
+    public let frameRate: Double?
+    public let is4K: Bool
+    public let codecName: String?
+    public let sha256Hash: String?
+    public let visionFeaturePrintBase64: String?
+    public let blurVariance: Double?
+}
+
+public struct CSAssetAnalysisDetail: Codable, Sendable {
+    public let localIdentifier: String
+    public let sha256Hash: String?
+    public let visionFeaturePrintBase64: String?
+    public let blurVariance: Double?
+    public let blurState: String // "evaluated" | "unevaluated" | "unavailable"
+}
+
+public struct CSAssetSha256Result: Codable, Sendable {
+    public let localIdentifier: String
+    public let sha256Hash: String?
+}
+
+public struct CSAssetFeaturePrintResult: Codable, Sendable {
+    public let localIdentifier: String
+    public let visionFeaturePrintBase64: String?
+}
+
+public struct CSDeletionResult: Codable, Sendable {
+    public let deletedIdentifiers: [String]
+    public let freedBytes: Int64
+    public let cancelledByUser: Bool
+}
+
+public enum CSNativeError: LocalizedError, Sendable {
+    case permissionDenied
+    case permissionRestricted
+    case emptySelection
+    case assetNotFound
+    case systemError(String)
+
+    public var code: String {
+        switch self {
+        case .permissionDenied: return "PERMISSION_DENIED"
+        case .permissionRestricted: return "PERMISSION_RESTRICTED"
+        case .emptySelection: return "EMPTY_SELECTION"
+        case .assetNotFound: return "ASSET_NOT_FOUND"
+        case .systemError: return "SYSTEM_ERROR"
+        }
+    }
+
+    public var errorDescription: String? {
+        switch self {
+        case .permissionDenied:
+            return "Accesso alla libreria foto negato."
+        case .permissionRestricted:
+            return "Accesso alla libreria foto soggetto a restrizioni di sistema."
+        case .emptySelection:
+            return "Nessun elemento selezionato."
+        case .assetNotFound:
+            return "Uno o più elementi non sono più presenti nella libreria."
+        case .systemError(let message):
+            return message
+        }
+    }
+}

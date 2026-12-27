@@ -1,0 +1,615 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #080A0E;
+  --color-surface: #151A21;
+  --color-acqua: #65EACB;
+  --color-sky: #70CFFF;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #080A0E;
+    color: #FFFFFF;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* iOS Safe Area helpers */
+.pt-safe {
+  padding-top: max(14px, env(safe-area-inset-top));
+}
+
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* Premium Apple-inspired glassmorphic surfaces */
+.ios-card {
+  background: linear-gradient(155deg, rgba(25, 31, 40, 0.84) 0%, rgba(18, 22, 29, 0.9) 100%);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 20px 44px -22px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.ios-tab-bar {
+  background: rgba(14, 18, 24, 0.78);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 18px 40px -12px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ios-cta {
+  background: linear-gradient(135deg, #65EACB 0%, #5CE0D2 50%, #70CFFF 100%);
+  box-shadow:
+    0 12px 32px -8px rgba(101, 234, 203, 0.5),
+    0 0 24px -6px rgba(112, 207, 255, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 180ms ease;
+}
+
+.ios-cta:hover {
+  box-shadow:
+    0 16px 38px -6px rgba(101, 234, 203, 0.62),
+    0 0 30px -4px rgba(112, 207, 255, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  filter: brightness(1.04);
+}
+
+.ios-cta:active {
+  transform: scale(0.96);
+}
+
+.spring-tap {
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    opacity 200ms ease;
+}
+
+.spring-tap:active {
+  transform: scale(0.965);
+}
+
+/* Keyframes */
+@keyframes viewSpringIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fadeUpSoft {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sphereBreathe {
+  0%, 100% {
+    transform: scale(0.94);
+    opacity: 0.52;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 0.85;
+  }
+}
+
+@keyframes splashLogoIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+    filter: drop-shadow(0 0 0 rgba(101, 234, 203, 0));
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.04);
+    filter: drop-shadow(0 0 28px rgba(101, 234, 203, 0.6));
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 18px rgba(101, 234, 203, 0.4));
+  }
+}
+
+@keyframes floatParticle {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--p-opacity, 0.7);
+  }
+  80% {
+    opacity: var(--p-opacity, 0.5);
+  }
+  100% {
+    transform: translate3d(var(--p-dx, 14px), var(--p-dy, -46px), 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes orbitParticle {
+  from {
+    transform: rotate(0deg) translateX(var(--orbit-r, 98px)) rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg) translateX(var(--orbit-r, 98px)) rotate(-360deg);
+  }
+}
+
+@keyframes radarSweep {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes radarSweepReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ambientGlowPulse {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes shimmerGlide {
+  0% {
+    transform: translate3d(-130%, 0, 0);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0);
+  }
+}
+
+@keyframes checkDraw {
+  from {
+    stroke-dashoffset: 48;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes successSpring {
+  0% {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sheetRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes backdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-view-spring {
+  animation: viewSpringIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-up {
+  animation: fadeUpSoft 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sphere-breathe {
+  animation: sphereBreathe 3.4s ease-in-out infinite;
+}
+
+.animate-splash-logo {
+  animation: splashLogoIn 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-radar-sweep {
+  animation: radarSweep 2.2s linear infinite;
+}
+
+.animate-radar-reverse {
+  animation: radarSweepReverse 6s linear infinite;
+}
+
+.animate-glow-pulse {
+  animation: ambientGlowPulse 3.6s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  animation: shimmerGlide 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-check-draw {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: checkDraw 560ms 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-success-spring {
+  animation: successSpring 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-sheet-rise {
+  animation: sheetRise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-backdrop-fade {
+  animation: backdropFade 240ms ease both;
+}
+
+@keyframes radarDecelFade {
+  0% {
+    opacity: 0.92;
+    transform: rotate(0deg) scale(1);
+  }
+  70% {
+    opacity: 0.35;
+    transform: rotate(95deg) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(120deg) scale(0.92);
+  }
+}
+
+@keyframes completeCircleExpand {
+  0% {
+    opacity: 0;
+    transform: scale(0.32);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  82% {
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes completeHaloExpand {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.58);
+  }
+}
+
+@keyframes completeBurstParticle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  22% {
+    opacity: 0.92;
+    transform: translate3d(calc(var(--bx) * 0.42), calc(var(--by) * 0.42), 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--bx), var(--by), 0) scale(0.5);
+  }
+}
+
+@keyframes completeCheckDraw {
+  from {
+    stroke-dashoffset: 54;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes completeExitFade {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985) translate3d(0, -8px, 0);
+  }
+}
+
+.animate-radar-decel {
+  animation: radarDecelFade 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-complete-circle {
+  animation: completeCircleExpand 560ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.animate-complete-halo {
+  animation: completeHaloExpand 1150ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-complete-check {
+  stroke-dasharray: 54;
+  stroke-dashoffset: 54;
+  animation: completeCheckDraw 520ms 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-complete-exit {
+  animation: completeExitFade 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes liquidRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes liquidBreath {
+  0%, 100% {
+    opacity: 0.48;
+    transform: scale(0.985);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes logoGlowBreath {
+  0%, 100% {
+    filter: drop-shadow(0 0 0 rgba(101, 234, 203, 0));
+  }
+  50% {
+    filter: drop-shadow(0 0 11px rgba(101, 234, 203, 0.36));
+  }
+}
+
+@keyframes ctaGlowPulse {
+  0%, 100% {
+    box-shadow:
+      0 12px 30px -8px rgba(101, 234, 203, 0.46),
+      0 0 20px -6px rgba(112, 207, 255, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  50% {
+    box-shadow:
+      0 16px 38px -6px rgba(101, 234, 203, 0.65),
+      0 0 32px -4px rgba(112, 207, 255, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+
+@keyframes pageSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pageSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes ambientOrbDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: var(--orb-o, 0.14);
+  }
+  50% {
+    transform: translate3d(var(--orb-dx, 14px), var(--orb-dy, -22px), 0) scale(1.08);
+    opacity: calc(var(--orb-o, 0.14) * 1.45);
+  }
+}
+
+@keyframes cardShimmerSweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-16deg);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-16deg);
+  }
+}
+
+/* Reusable premium interaction classes */
+.magnetic-btn {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    filter 180ms ease;
+}
+
+.magnetic-btn:active {
+  transform: scale(0.955);
+  filter: brightness(1.06);
+}
+
+.smooth-card {
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 260ms ease,
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms ease;
+}
+
+.smooth-card:active {
+  transform: scale(0.975);
+}
+
+.animate-liquid-rotate {
+  animation: liquidRotate 10s linear infinite;
+}
+
+.animate-liquid-breath {
+  animation: liquidBreath 4.2s ease-in-out infinite;
+}
+
+.animate-logo-glow {
+  animation: logoGlowBreath 4s ease-in-out infinite;
+}
+
+.animate-cta-glow {
+  animation: ctaGlowPulse 3.6s ease-in-out infinite;
+}
+
+.animate-page-right {
+  animation: pageSlideFromRight 390ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.animate-page-left {
+  animation: pageSlideFromLeft 390ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.shimmer-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 48%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(101, 234, 203, 0.08) 45%,
+    rgba(255, 255, 255, 0.1) 50%,
+    rgba(112, 207, 255, 0.08) 55%,
+    transparent 100%
+  );
+  animation: cardShimmerSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbar inside mobile frame */
+.ios-scroll {
+  scrollbar-width: none;
+}
+.ios-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-spring,
+  .animate-fade-up,
+  .animate-sphere-breathe,
+  .animate-splash-logo,
+  .animate-radar-sweep,
+  .animate-radar-reverse,
+  .animate-glow-pulse,
+  .animate-shimmer,
+  .animate-check-draw,
+  .animate-success-spring,
+  .animate-sheet-rise,
+  .animate-backdrop-fade,
+  .animate-radar-decel,
+  .animate-complete-circle,
+  .animate-complete-halo,
+  .animate-complete-check,
+  .animate-complete-exit,
+  .animate-liquid-rotate,
+  .animate-liquid-breath,
+  .animate-logo-glow,
+  .animate-cta-glow,
+  .animate-page-right,
+  .animate-page-left {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+  .shimmer-overlay::after {
+    display: none;
+  }
+  .animate-check-draw,
+  .animate-complete-check {
+    stroke-dashoffset: 0;
+  }
+}
