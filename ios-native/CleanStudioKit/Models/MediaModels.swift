@@ -1,5 +1,9 @@
 import Foundation
 
+/// NOTA DI VERIFICA: Su Windows questi file sono verificati solo staticamente.
+/// La compilazione definitiva e l'esecuzione richiedono macOS / Xcode e un iPhone reale.
+///
+/// Modelli Codable allineati 1:1 ai contratti TypeScript in `src/modules/contracts.ts`.
 public enum CSPhotoPermissionStatus: String, Codable, Sendable {
     case notDetermined = "not_determined"
     case authorized
@@ -11,7 +15,7 @@ public enum CSPhotoPermissionStatus: String, Codable, Sendable {
 
 public struct CSMediaAsset: Codable, Sendable, Equatable {
     public let localIdentifier: String
-    public let mediaType: String
+    public let mediaType: String // "image" | "video"
     public let filename: String
     public let byteSize: Int64
     public let pixelWidth: Int
@@ -57,6 +61,7 @@ public struct CSMediaAsset: Codable, Sendable, Equatable {
         self.blurVariance = blurVariance
     }
 }
+
 public struct CSVideoAsset: Codable, Sendable, Equatable {
     public let localIdentifier: String
     public let mediaType: String
@@ -108,68 +113,13 @@ public struct CSVideoAsset: Codable, Sendable, Equatable {
         self.codecName = codecName
     }
 }
+
 public struct CSAssetAnalysisDetail: Codable, Sendable {
     public let localIdentifier: String
     public let sha256Hash: String?
     public let visionFeaturePrintBase64: String?
     public let blurVariance: Double?
-    public let blurState: String
-}
-
-public struct CSAssetSha256Result: Codable, Sendable {
-    public let localIdentifier: String
-    public let sha256Hash: String?
-}
-
-public struct CSAssetFeaturePrintResult: Codable, Sendable {
-    public let localIdentifier: String
-    public let visionFeaturePrintBase64: String?
-}
-
-public struct CSDeletionResult: Codable, Sendable {
-    public let deletedIdentifiers: [String]
-    public let freedBytes: Int64
-    public let cancelledByUser: Bool
-}
-
-public enum CSNativeError: LocalizedError, Sendable {
-    case permissionDenied
-    case permissionRestricted
-    case emptySelection
-    case assetNotFound
-    case systemError(String)
-
-    public var code: String {
-        switch self {
-        case .permissionDenied: return "PERMISSION_DENIED"
-        case .permissionRestricted: return "PERMISSION_RESTRICTED"
-        case .emptySelection: return "EMPTY_SELECTION"
-        case .assetNotFound: return "ASSET_NOT_FOUND"
-        case .systemError: return "SYSTEM_ERROR"
-        }
-    }
-
-    public var errorDescription: String? {
-        switch self {
-        case .permissionDenied:
-            return "Accesso alla libreria foto negato."
-        case .permissionRestricted:
-            return "Accesso alla libreria foto soggetto a restrizioni di sistema."
-        case .emptySelection:
-            return "Nessun elemento selezionato."
-        case .assetNotFound:
-            return "Uno o più elementi non sono più presenti nella libreria."
-        case .systemError(let message):
-            return message
-        }
-    }
-}
-public struct CSAssetAnalysisDetail: Codable, Sendable {
-    public let localIdentifier: String
-    public let sha256Hash: String?
-    public let visionFeaturePrintBase64: String?
-    public let blurVariance: Double?
-    public let blurState: String
+    public let blurState: String // "evaluated" | "unevaluated" | "unavailable"
 }
 
 public struct CSAssetSha256Result: Codable, Sendable {
