@@ -25,32 +25,37 @@ public struct CSMediaAsset: Codable, Sendable, Equatable {
     public let isBurst: Bool
     public let isFavorite: Bool
     public let thumbnailDataUrl: String?
-    public let sha256Hash: String?
-    public let visionFeaturePrintBase64: String?
-    public let blurVariance: Double?
+public init(
+    localIdentifier: String,
+    mediaType: String,
+    filename: String,
+    byteSize: Int64,
+    pixelWidth: Int,
+    pixelHeight: Int,
+    creationDateIso: String? = nil,
+    isScreenshot: Bool,
+    isBurst: Bool,
+    isFavorite: Bool,
+    thumbnailDataUrl: String? = nil,
+    sha256Hash: String? = nil,
+    visionFeaturePrintBase64: String? = nil,
+    blurVariance: Double? = nil
+) {
+    self.localIdentifier = localIdentifier
+    self.mediaType = mediaType
+    self.filename = filename
+    self.byteSize = byteSize
+    self.pixelWidth = pixelWidth
+    self.pixelHeight = pixelHeight
+    self.creationDateIso = creationDateIso
+    self.isScreenshot = isScreenshot
+    self.isBurst = isBurst
+    self.isFavorite = isFavorite
+    self.thumbnailDataUrl = thumbnailDataUrl
+    self.sha256Hash = sha256Hash
+    self.visionFeaturePrintBase64 = visionFeaturePrintBase64
+    self.blurVariance = blurVariance
 }
-
-public struct CSVideoAsset: Codable, Sendable, Equatable {
-    public let localIdentifier: String
-    public let mediaType: String // "video"
-    public let filename: String
-    public let byteSize: Int64
-    public let pixelWidth: Int
-    public let pixelHeight: Int
-    public let creationDateIso: String?
-    public let isScreenshot: Bool
-    public let isBurst: Bool
-    public let isFavorite: Bool
-    public let thumbnailDataUrl: String?
-    public let durationSeconds: Double
-    public let frameRate: Double?
-    public let is4K: Bool
-    public let codecName: String?
-    public let sha256Hash: String?
-    public let visionFeaturePrintBase64: String?
-    public let blurVariance: Double?
-}
-
 public struct CSAssetAnalysisDetail: Codable, Sendable {
     public let localIdentifier: String
     public let sha256Hash: String?
