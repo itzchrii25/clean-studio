@@ -28,7 +28,9 @@ public final class PhotoPermissionManager: @unchecked Sendable {
 
     @MainActor
     public func presentLimitedLibraryPicker(from presenter: UIViewController) {
-        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: presenter)
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+    UIApplication.shared.open(url)
+}
     }
 
     public static func mapStatus(_ status: PHAuthorizationStatus) -> CSPhotoPermissionStatus {
