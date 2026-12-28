@@ -65,9 +65,12 @@ public final class ImageAnalysisEngine: @unchecked Sendable {
     }
 
     /// Deserializza una VNFeaturePrintObservation da Base64.
-    public func observation(fromBase64 base64String: String) -> VNFeaturePrintObservation? {
-        guard let data = Data(base64String: base64String),
-              let observation = try? NSKeyedUnarchived.unarchivedObject(ofClass: VNFeaturePrintObservation.self, from: data) else {
+   public func observation(fromBase64 base64String: String) -> VNFeaturePrintObservation? {
+        guard let data = Data(base64Encoded: base64String),
+              let observation = try? NSKeyedUnarchiver.unarchivedObject(
+                  ofClass: VNFeaturePrintObservation.self,
+                  from: data
+              ) else {
             return nil
         }
         return observation
