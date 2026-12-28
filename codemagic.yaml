@@ -15,6 +15,10 @@ workflows:
           fi
       - name: Generate Xcode project
         script: |
+          set -e
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          fi
           cd "$PROJECT_DIR"
           xcodegen generate --spec project.yml
       - name: Build iOS app and package unsigned IPA
