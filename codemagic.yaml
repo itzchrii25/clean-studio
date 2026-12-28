@@ -1,0 +1,39 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Clean Studio iOS IPA Probe
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      vars:
+        PROJECT_DIR: ios-native
+    scripts:
+      - name: Build web frontend
+        script: |
+          if [ -f package.json ]; then
+            npm ci --no-audit --no-fund || npm install --legacy-peer-deps
+            npm run build
+          fi
+      - name: Generate Xcode project
+        script: |
+          cd "$PROJECT_DIR"
+          xcodegen generate --spec project.yml
+      - name: Build iOS app and package unsigned IPA
+        script: |
+          set -e
+          cd "$PROJECT_DIR"
+          xcodebuild \
+            -project CleanStudio.xcodeproj \
+            -scheme CleanStudioHost \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+          mkdir -p build/ipa/Payload
+          APP_PATH=$(find build/DerivedData/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -n 1)
+          cp -R "$APP_PATH" build/ipa/Payload/
+          cd build/ipa
+          zip -r CleanStudio-unsigned.ipa Payload
+    artifacts:
+      - ios-native/build/ipa/*.ipa
