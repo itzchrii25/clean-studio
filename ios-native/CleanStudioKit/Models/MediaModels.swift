@@ -25,37 +25,43 @@ public struct CSMediaAsset: Codable, Sendable, Equatable {
     public let isBurst: Bool
     public let isFavorite: Bool
     public let thumbnailDataUrl: String?
-public init(
-    localIdentifier: String,
-    mediaType: String,
-    filename: String,
-    byteSize: Int64,
-    pixelWidth: Int,
-    pixelHeight: Int,
-    creationDateIso: String? = nil,
-    isScreenshot: Bool,
-    isBurst: Bool,
-    isFavorite: Bool,
-    thumbnailDataUrl: String? = nil,
-    sha256Hash: String? = nil,
-    visionFeaturePrintBase64: String? = nil,
-    blurVariance: Double? = nil
-) {
-    self.localIdentifier = localIdentifier
-    self.mediaType = mediaType
-    self.filename = filename
-    self.byteSize = byteSize
-    self.pixelWidth = pixelWidth
-    self.pixelHeight = pixelHeight
-    self.creationDateIso = creationDateIso
-    self.isScreenshot = isScreenshot
-    self.isBurst = isBurst
-    self.isFavorite = isFavorite
-    self.thumbnailDataUrl = thumbnailDataUrl
-    self.sha256Hash = sha256Hash
-    self.visionFeaturePrintBase64 = visionFeaturePrintBase64
-    self.blurVariance = blurVariance
-} }
+    public let sha256Hash: String?
+    public let visionFeaturePrintBase64: String?
+    public let blurVariance: Double?
+
+    public init(
+        localIdentifier: String,
+        mediaType: String,
+        filename: String,
+        byteSize: Int64,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        creationDateIso: String? = nil,
+        isScreenshot: Bool,
+        isBurst: Bool,
+        isFavorite: Bool,
+        thumbnailDataUrl: String? = nil,
+        sha256Hash: String? = nil,
+        visionFeaturePrintBase64: String? = nil,
+        blurVariance: Double? = nil
+    ) {
+        self.localIdentifier = localIdentifier
+        self.mediaType = mediaType
+        self.filename = filename
+        self.byteSize = byteSize
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
+        self.creationDateIso = creationDateIso
+        self.isScreenshot = isScreenshot
+        self.isBurst = isBurst
+        self.isFavorite = isFavorite
+        self.thumbnailDataUrl = thumbnailDataUrl
+        self.sha256Hash = sha256Hash
+        self.visionFeaturePrintBase64 = visionFeaturePrintBase64
+        self.blurVariance = blurVariance
+    }
+}
+
 public struct CSAssetAnalysisDetail: Codable, Sendable {
     public let localIdentifier: String
     public let sha256Hash: String?
@@ -111,3 +117,4 @@ public enum CSNativeError: LocalizedError, Sendable {
             return message
         }
     }
+}
