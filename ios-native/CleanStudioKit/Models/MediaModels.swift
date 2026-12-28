@@ -55,7 +55,7 @@ public init(
     self.sha256Hash = sha256Hash
     self.visionFeaturePrintBase64 = visionFeaturePrintBase64
     self.blurVariance = blurVariance
-}
+} }
 public struct CSAssetAnalysisDetail: Codable, Sendable {
     public let localIdentifier: String
     public let sha256Hash: String?
@@ -111,4 +111,3 @@ public enum CSNativeError: LocalizedError, Sendable {
             return message
         }
     }
-}
