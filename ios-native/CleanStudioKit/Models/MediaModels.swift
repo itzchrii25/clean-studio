@@ -1,9 +1,5 @@
 import Foundation
 
-/// NOTA DI VERIFICA: Su Windows questi file sono verificati solo staticamente.
-/// La compilazione definitiva e l'esecuzione richiedono macOS / Xcode e un iPhone reale.
-///
-/// Modelli Codable allineati 1:1 ai contratti TypeScript in `src/modules/contracts.ts`.
 public enum CSPhotoPermissionStatus: String, Codable, Sendable {
     case notDetermined = "not_determined"
     case authorized
@@ -15,7 +11,7 @@ public enum CSPhotoPermissionStatus: String, Codable, Sendable {
 
 public struct CSMediaAsset: Codable, Sendable, Equatable {
     public let localIdentifier: String
-    public let mediaType: String // "image" | "video"
+    public let mediaType: String
     public let filename: String
     public let byteSize: Int64
     public let pixelWidth: Int
@@ -67,7 +63,7 @@ public struct CSAssetAnalysisDetail: Codable, Sendable {
     public let sha256Hash: String?
     public let visionFeaturePrintBase64: String?
     public let blurVariance: Double?
-    public let blurState: String // "evaluated" | "unevaluated" | "unavailable"
+    public let blurState: String
 }
 
 public struct CSAssetSha256Result: Codable, Sendable {
