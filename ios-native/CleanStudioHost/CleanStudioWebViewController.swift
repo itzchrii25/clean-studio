@@ -17,7 +17,7 @@ public final class CleanStudioWebViewController: UIViewController, WKNavigationD
 
     private func setupWebView() {
         let config = WKWebViewConfiguration()
-        
+
         let preferences = WKPreferences()
         preferences.javaScriptCanOpenWindowsAutomatically = false
         config.preferences = preferences
@@ -80,6 +80,32 @@ public final class CleanStudioWebViewController: UIViewController, WKNavigationD
     private func showBundleError(_ message: String) {
         errorBanner.text = message
         errorBanner.isHidden = false
+    }
+
+    public func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        let js = """
+        (function() {
+          if (window.__cleanStudioErrorHooked) return;
+          window.__cleanStudioErrorHooked = true;
+          function report(msg) {
+            var el = document.getElementById('root');
+            if (el && el.childNodes.length === 0) {
+              el.innerHTML = '<pre style="color:#fff;background:#151a21;padding:16px;white-space:pre-wrap;font-size:12px;">' + msg + '</pre>';
+            }
+          }
+          window.addEventListener('error', function(e) {
+            report('JS Error: ' + (e.message || e.type) + ' @ ' + (e.filename || '') + ':' + (e.lineno || ''));
+          });
+          window.addEventListener('unhandledrejection', function(e) {
+            report('Promise Error: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+          });
+        })();
+        """
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
+    public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        showBundleError("Il processo WebContent è stato terminato da iOS.")
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
