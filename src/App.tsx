@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { TEMP_DEMO_DATA } from './data/demoData';
+import { IPHONE_DEMO_DATA } from './data/demoData';
 import { REPORT_ITEMS } from './data/reportItems';
-import { runReportStorageAnalysis } from './services/analysis/engine';
+import { runSmartStorageAnalysis } from './services/analysis/engine';
 import type {
   ActiveTab,
   LastScanRecord,
@@ -12,7 +12,7 @@ import type {
 } from './types/storage';
 import {
   calculateRecoverableGb,
-  calculateStorageUsedPercent,
+  calculateUsagePercent,
   calculateUsedGb,
 } from './utils/storage';
 import { AmbientParticles } from './components/AmbientParticles';
@@ -25,13 +25,7 @@ import { ProfileView } from './components/ProfileView';
 import { ScanResultsView } from './components/ScanResultsView';
 import { SmartScanView } from './components/SmartScanView';
 import { SplashScreen } from './components/SplashScreen';
-import {
-  defaultNativeBridge,
-  fetchDevicePhotos,
-  getPhotoPermissionStatus,
-  performNativeScan,
-  requestPhotoLibraryPermission,
-} from './modules';
+import * as NativeModules from './modules';
 
 const KEY_REDUCED_MOTION = 'clean_studio_ios_reduced_motion';
 const KEY_GLOW = 'clean_studio_ios_glow';
@@ -127,7 +121,7 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState<boolean>(false);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
-    TEMP_DEMO_DATA.notifications.map((n) => ({ ...n })),
+    IPHONE_DEMO_DATA.notifications.map((n) => ({ ...n })),
   );
 
   const [prefs, setPrefs] = useState<ScanPreferences>({
@@ -137,7 +131,7 @@ export default function App() {
     notificationsPushEnabled: true,
   });
 
-  const [nativeData, setNativeData] = useState(TEMP_DEMO_DATA);
+  const [nativeData, setNativeData] = useState(IPHONE_DEMO_DATA);
   const [nativeReportItems, setNativeReportItems] = useState(REPORT_ITEMS);
   const [photoPermission, setPhotoPermission] = useState<string>('unavailable');
   const [nativeError, setNativeError] = useState<string | null>(null);
@@ -162,17 +156,20 @@ export default function App() {
   });
 
   const runNativeLibrarySync = useCallback(async (requestIfNeeded: boolean) => {
-    if (!defaultNativeBridge.isAvailable()) {
+    const bridge = NativeModules.defaultNativeBridge;
+    if (!bridge || !bridge.isAvailable()) {
       setPhotoPermission('unavailable');
       return;
     }
 
     try {
       setNativeError(null);
-      let status = await getPhotoPermissionStatus(defaultNativeBridge);
+      let status = NativeModules.getPhotoPermissionStatus
+        ? await NativeModules.getPhotoPermissionStatus(bridge)
+        : 'unavailable';
 
-      if (status === 'not_determined' && requestIfNeeded) {
-        status = await requestPhotoLibraryPermission(defaultNativeBridge);
+      if (status === 'not_determined' && requestIfNeeded && NativeModules.requestPhotoLibraryPermission) {
+        status = await NativeModules.requestPhotoLibraryPermission(bridge);
       }
       setPhotoPermission(status);
 
@@ -180,22 +177,29 @@ export default function App() {
         return;
       }
 
-      const photoResult = await fetchDevicePhotos(defaultNativeBridge, {
+      if (!NativeModules.fetchDevicePhotos) {
+        return;
+      }
+
+      const photoResult = await NativeModules.fetchDevicePhotos(bridge, {
         limit: 200,
         includeThumbnails: true,
       });
 
-      const adaptedItems = performNativeScan({
-        photos: photoResult.assets ?? [],
-        videos: [],
-      });
+      const scanFn = (NativeModules as Record<string, unknown>).performNativeScan;
+      if (typeof scanFn === 'function') {
+        const adaptedItems = scanFn({
+          photos: photoResult.assets ?? [],
+          videos: [],
+        });
 
-      if (adaptedItems.length > 0) {
-        setNativeReportItems(adaptedItems);
-        setNativeData((prev) => ({
-          ...prev,
-          totalPhotos: photoResult.totalAvailable ?? photoResult.assets.length,
-        }));
+        if (Array.isArray(adaptedItems) && adaptedItems.length > 0) {
+          setNativeReportItems(adaptedItems as typeof REPORT_ITEMS);
+          setNativeData((prev) => ({
+            ...prev,
+            totalPhotos: photoResult.totalAvailable ?? photoResult.assets.length,
+          }));
+        }
       }
     } catch (err) {
       setNativeError(
@@ -273,12 +277,8 @@ export default function App() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const usedGb = calculateUsedGb(nativeData.categories);
-  const usedPercent = calculateStorageUsedPercent(usedGb, nativeData.totalGb);
-  const analysisReport = runReportStorageAnalysis({
-    items: nativeReportItems,
-    deletedIds: deletedReportIds,
-    usagePercent: usedPercent,
-  });
+  const usedPercent = calculateUsagePercent(usedGb, nativeData.totalGb);
+  const analysisReport = runSmartStorageAnalysis(nativeReportItems, deletedReportIds, usedPercent);
 
   const isFullscreenScan = activeTab === 'scan' && scanState === 'scanning';
   const isCategoryActionMode = activeTab === 'results' && activeReportCategory !== null;
