@@ -26,10 +26,10 @@ import { DashboardView } from './components/DashboardView';
 import { NavigationBar } from './components/NavigationBar';
 import { NotificationsSheet } from './components/NotificationsSheet';
 import { OnboardingView } from './components/OnboardingView';
-import { PhotoStudioView } from './components/PhotoStudioView';
+import { PhotosView } from './components/PhotosView';
 import { ProfileView } from './components/ProfileView';
 import { ScanResultsView } from './components/ScanResultsView';
-import { ScanProgressView } from './components/ScanProgressView';
+import { SmartScanView } from './components/SmartScanView';
 import { SplashScreen } from './components/SplashScreen';
 import {
   defaultNativeBridge,
@@ -486,7 +486,7 @@ export default function App() {
           )}
 
           {activeTab === 'scan' && (
-            <ScanProgressView
+            <SmartScanView
               data={nativeData}
               isScanning={scanState === 'scanning'}
               reducedMotion={reducedMotion}
@@ -498,7 +498,7 @@ export default function App() {
           )}
 
           {activeTab === 'photos' && (
-            <PhotoStudioView data={nativeData} reducedMotion={reducedMotion} />
+            <PhotosView data={nativeData} reducedMotion={reducedMotion} />
           )}
 
           {activeTab === 'results' && (
