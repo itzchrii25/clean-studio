@@ -3,23 +3,32 @@ import {
   type CleanStudioBridgeClient,
   type NativeBridgeMethod,
   type NativeBridgeRequestMap,
+  type NativeBridgeResponseMap,
   type RuntimeMode,
 } from '../contracts';
 
-interface WebKitMessageHandlerLike {
-  postMessage: (message: unknown) => void;
+interface WKScriptMessageHandlerLike {
+  postMessage(message: unknown): void;
 }
 
 interface CleanStudioWindow extends Window {
   webkit?: {
     messageHandlers?: {
-      cleanStudioPhotoKit?: WebKitMessageHandlerLike;
+      CleanStudioStudio?: WKScriptMessageHandlerLike;
     };
   };
-  __CLEAN_STUDIO_NATIVE_CALLBACK__?: (
-    requestId: string,
-    payload: { ok: boolean; data?: unknown; error?: { code?: string; message?: string } }
-  ) => void;
+  __CLEAN_STUDIO_NATIVE__?: (payload: {
+    requestId: string;
+    ok?: boolean;
+    data?: unknown;
+    error?: { code?: string; message?: string };
+  }) => void;
+  __CLEAN_STUDIO_NATIVE_CALLBACK__?: (payload: {
+    requestId: string;
+    ok?: boolean;
+    data?: unknown;
+    error?: { code?: string; message?: string };
+  }) => void;
 }
 
 interface PendingRequest {
@@ -28,13 +37,15 @@ interface PendingRequest {
   timer: ReturnType<typeof setTimeout>;
 }
 
-const REQUEST_TIMEOUT_MS = 20_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
-/**
- * Registro condiviso per finestra: permette a più istanze di `createCleanStudioNativeBridge`
- * sulla stessa pagina di condividere un unico dispatcher `window.__CLEAN_STUDIO_NATIVE_CALLBACK__`
- * senza sovrascriversi né perdere callback.
- */
+const NATIVE_METHOD_MAP: Record<string, string> = {
+  getAuthorizationStatus: 'getPermissionStatus',
+  requestPhotoAccess: 'requestReadWriteAccess',
+  fetchPhotoAssets: 'fetchPhotos',
+  openSystemSettings: 'openSystemSettings',
+};
+
 const windowDispatchers = new WeakMap<object, Map<string, PendingRequest>>();
 
 function getOrCreateDispatcher(win: CleanStudioWindow): Map<string, PendingRequest> {
@@ -44,110 +55,115 @@ function getOrCreateDispatcher(win: CleanStudioWindow): Map<string, PendingReque
     windowDispatchers.set(win, registry);
   }
 
-  // Reinstalla il callback se non è presente (es. dopo reset di window in test).
+  const dispatch = (payload: {
+    requestId: string;
+    ok?: boolean;
+    data?: unknown;
+    error?: { code?: string; message?: string };
+  }) => {
+    const activeRegistry = windowDispatchers.get(win);
+    if (!activeRegistry) return;
+    const entry = activeRegistry.get(payload.requestId);
+    if (!entry) return;
+    activeRegistry.delete(payload.requestId);
+    clearTimeout(entry.timer);
+
+    if (payload.ok) {
+      entry.resolve(payload.data);
+    } else {
+      entry.reject(
+        new NativeBridgeError(
+          (payload.error?.code as NativeBridgeError['code']) || 'NATIVE_ERROR',
+          payload.error?.message || 'Errore imprevisto dal modulo nativo iOS.',
+        ),
+      );
+    }
+  };
+
+  if (typeof win.__CLEAN_STUDIO_NATIVE__ !== 'function') {
+    win.__CLEAN_STUDIO_NATIVE__ = dispatch;
+  }
   if (typeof win.__CLEAN_STUDIO_NATIVE_CALLBACK__ !== 'function') {
-    win.__CLEAN_STUDIO_NATIVE_CALLBACK__ = (requestId, payload) => {
-      const activeRegistry = windowDispatchers.get(win);
-      const entry = activeRegistry?.get(requestId);
-      if (!activeRegistry || !entry) return;
-      activeRegistry.delete(requestId);
-      clearTimeout(entry.timer);
-      if (payload.ok) {
-        entry.resolve(payload.data);
-      } else {
-        entry.reject(
-          new NativeBridgeError(
-            (payload.error?.code as NativeBridgeError['code']) ?? 'SYSTEM_ERROR',
-            payload.error?.message ?? 'Errore imprevisto dal modulo nativo iOS.'
-          )
-        );
-      }
-    };
+    win.__CLEAN_STUDIO_NATIVE_CALLBACK__ = dispatch;
   }
 
   return registry;
 }
 
-/**
- * Rileva in modo onesto se l'app è in esecuzione dentro un contenitore nativo iOS
- * che espone `window.webkit.messageHandlers.cleanStudioPhotoKit`.
- *
- * In un browser web standard restituisce sempre `'demo'`.
- */
 export function detectRuntimeMode(win?: CleanStudioWindow | null): RuntimeMode {
-  const target = win ?? (typeof window !== 'undefined' ? (window as CleanStudioWindow) : null);
-  const handler = target?.webkit?.messageHandlers?.cleanStudioPhotoKit;
+  const target =
+    win ?? (typeof window !== 'undefined' ? (window as CleanStudioWindow) : null);
+  const handler = target?.webkit?.messageHandlers?.CleanStudioStudio;
   return typeof handler?.postMessage === 'function' ? 'native_ios' : 'demo';
 }
 
-/**
- * Client tipizzato per comunicare con `CleanStudioBridgePlugin.swift` tramite WKWebView.
- * Non inventa mai dati finti quando il bridge nativo non è presente.
- */
 let globalSequence = 0;
 
 export function createCleanStudioNativeBridge(
-  customWindow?: CleanStudioWindow | null
+  win?: CleanStudioWindow | null,
 ): CleanStudioBridgeClient {
   const getWindow = (): CleanStudioWindow | null =>
-    customWindow ?? (typeof window !== 'undefined' ? (window as CleanStudioWindow) : null);
+    win ?? (typeof window !== 'undefined' ? (window as CleanStudioWindow) : null);
 
   return {
     get mode(): RuntimeMode {
       return detectRuntimeMode(getWindow());
     },
-
     isAvailable(): boolean {
       return detectRuntimeMode(getWindow()) === 'native_ios';
     },
-
     call<M extends NativeBridgeMethod>(
       method: M,
-      params: NativeBridgeRequestMap[M]['params']
-    ): Promise<NativeBridgeRequestMap[M]['result']> {
-      const win = getWindow();
-      const handler = win?.webkit?.messageHandlers?.cleanStudioPhotoKit;
+      params: NativeBridgeRequestMap[M],
+    ): Promise<NativeBridgeResponseMap[M]> {
+      const targetWin = getWindow();
+      const handler = targetWin?.webkit?.messageHandlers?.CleanStudioStudio;
 
-      if (!win || typeof handler?.postMessage !== 'function') {
+      if (!targetWin || typeof handler?.postMessage !== 'function') {
         return Promise.reject(
           new NativeBridgeError(
             'BRIDGE_UNAVAILABLE',
-            'Accesso nativo PhotoKit non disponibile nel browser web. Apri il progetto su iPhone tramite Xcode.'
-          )
+            'Accesso nativo PhotoKit non disponibile nel browser web. Apri il progetto su iPhone tramite Xcode.',
+          ),
         );
       }
 
-      const registry = getOrCreateDispatcher(win);
+      const registry = getOrCreateDispatcher(targetWin);
       globalSequence += 1;
-      const requestId = `cs_${Date.now()}_${globalSequence}`;
+      const requestId = `req_${Date.now()}_${globalSequence}`;
+      const nativeMethod = NATIVE_METHOD_MAP[method] ?? method;
 
-      return new Promise<NativeBridgeRequestMap[M]['result']>((resolve, reject) => {
+      return new Promise<NativeBridgeResponseMap[M]>((resolve, reject) => {
         const timer = setTimeout(() => {
           registry.delete(requestId);
           reject(
             new NativeBridgeError(
-              'SYSTEM_ERROR',
-              `Timeout nella risposta nativa per "${method}".`
-            )
+              'TIMEOUT_ERROR',
+              `Timeout nella risposta nativa per "${method}".`,
+            ),
           );
         }, REQUEST_TIMEOUT_MS);
 
         registry.set(requestId, {
-          resolve: (val) => resolve(val as NativeBridgeRequestMap[M]['result']),
+          resolve: (value) => resolve(value as NativeBridgeResponseMap[M]),
           reject,
           timer,
         });
 
         try {
-          handler.postMessage({ requestId, method, params });
+          handler.postMessage({
+            requestId,
+            method: nativeMethod,
+            params,
+          });
         } catch (err) {
-          registry.delete(requestId);
           clearTimeout(timer);
+          registry.delete(requestId);
           reject(
             new NativeBridgeError(
-              'SYSTEM_ERROR',
-              err instanceof Error ? err.message : 'Errore nell’invio al bridge nativo iOS.'
-            )
+              'NATIVE_ERROR',
+              err instanceof Error ? err.message : 'Errore nell’invio al bridge nativo iOS.',
+            ),
           );
         }
       });
