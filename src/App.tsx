@@ -12,7 +12,6 @@ import type {
 } from './types/storage';
 import {
   clearDeletedReportIds,
-  loadDeletedReportIds,
   loadOnboardingCompleted,
   saveDeletedReportIds,
   saveOnboardingCompleted,
@@ -115,7 +114,6 @@ export default function App() {
   const [activeReportCategory, setActiveReportCategory] = useState<ReportCategoryId | null>(null);
   const [scanDirection, setScanDirection] = useState<'left' | 'right'>('right');
   const [notificationsOpen, setNotificationsOpen] = useState<boolean>(false);
-  const [unreadCount, setUnreadCount] = useState<number>(3);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
     TEMP_DEMO_DATA.notifications.map((n) => ({ ...n })),
@@ -262,11 +260,11 @@ export default function App() {
     };
   }, [showOnboarding, showSplash]);
 
+  const unreadCount = notifications.filter((n) => !n.read).length;
   const usedGb = calculateUsedGb(nativeData.categories);
   const usedPercent = calculateStorageUsedPercent(usedGb, nativeData.totalGb);
   const analysisReport = runReportAnalysisEngine(nativeReportItems, deletedReportIds, unreadCount);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
   const isFullscreenScan = activeTab === 'scan' && scanState === 'scanning';
   const isCategoryActionMode = activeTab === 'results' && activeReportCategory !== null;
   const hideBottomNav = isFullscreenScan || isCategoryActionMode;
@@ -350,7 +348,10 @@ export default function App() {
         setLastScan((current) => {
           if (!current) return current;
           const itemsFound = updatedTotals.remainingCount;
-          const cleaningScore = Math.min(99, Math.max(85, Math.round(94 + (updatedTotals.totalGb / nativeData.totalGb) * 1.5)));
+          const cleaningScore = Math.min(
+            99,
+            Math.max(85, Math.round(94 + (updatedTotals.totalGb / nativeData.totalGb) * 1.5)),
+          );
           return {
             ...current,
             recoverableGb: updatedTotals.totalGb,
@@ -399,7 +400,6 @@ export default function App() {
 
   const handleMarkAllRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-    setUnreadCount(0);
   }, []);
 
   const handleUpdatePrefs = useCallback((patch: Partial<ScanPreferences>) => {
@@ -421,7 +421,8 @@ export default function App() {
         <div
           className="absolute -top-24 left-1/2 h-[320px] w-[520px] -translate-x-1/2 rounded-full blur-[110px] transition-opacity duration-500"
           style={{
-            background: 'radial-gradient(circle, rgba(168,204,255,0.22) 0%, rgba(112,157,245,0.08) 45%, transparent 72%)',
+            background:
+              'radial-gradient(circle, rgba(168,204,255,0.22) 0%, rgba(112,157,245,0.08) 45%, transparent 72%)',
             opacity: glowIntensity === 'vivid' ? 0.92 : 0.65,
             transform: 'translate3d(calc(var(--scroll-y, 0px) * -0.12), 0, 0)',
           }}
@@ -446,16 +447,19 @@ export default function App() {
       )}
 
       {!showOnboarding && showSplash && (
-        <SplashScreen
-          reducedMotion={reducedMotion}
-          onFinish={() => setShowSplash(false)}
-        />
+        <SplashScreen reducedMotion={reducedMotion} onFinish={() => setShowSplash(false)} />
       )}
 
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-[430px] flex-col px-4 pb-24 pt-4">
         {nativeError && (
           <div className="mb-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
             {nativeError}
+          </div>
+        )}
+
+        {photoPermission === 'denied' && (
+          <div className="mb-3 rounded-2xl border border-red-400/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-200">
+            Accesso alle foto negato. Abilitalo in Impostazioni → Clean Studio → Foto.
           </div>
         )}
 
