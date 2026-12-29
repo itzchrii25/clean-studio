@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IPHONE_DEMO_DATA } from './data/demoData';
 import { REPORT_ITEMS } from './data/reportItems';
 import { runSmartStorageAnalysis } from './services/analysis/engine';
@@ -278,7 +278,13 @@ export default function App() {
   const unreadCount = notifications.filter((n) => !n.read).length;
   const usedGb = calculateUsedGb(nativeData.categories);
   const usedPercent = calculateUsagePercent(usedGb, nativeData.totalGb);
-  const analysisReport = runSmartStorageAnalysis(nativeReportItems, deletedReportIds, usedPercent);
+  const analysisReport = useMemo(() => {
+    try {
+      return runSmartStorageAnalysis(nativeReportItems, deletedReportIds, usedPercent);
+    } catch {
+      return null;
+    }
+  }, [nativeReportItems, deletedReportIds, usedPercent]);
 
   const isFullscreenScan = activeTab === 'scan' && scanState === 'scanning';
   const isCategoryActionMode = activeTab === 'results' && activeReportCategory !== null;
@@ -296,18 +302,25 @@ export default function App() {
   const handleSelectReportCategory = useCallback(
     (category: ReportCategoryId) => {
       const totals = computeRemainingTotals(nativeReportItems, deletedReportIds);
+      const fallbackScore = nativeData.baseCleaningScore ?? 84;
       setLastScan({
         completedAtIso: new Date().toISOString(),
         recoverableGb: totals.totalGb,
         itemsFound: totals.remainingCount,
-        cleaningScore: analysisReport.health.score,
+        cleaningScore: analysisReport?.health?.score ?? fallbackScore,
       });
       setScanDirection('right');
       setActiveTab('results');
       setActiveReportCategory(category);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     },
-    [nativeReportItems, deletedReportIds, analysisReport.health.score, computeRemainingTotals],
+    [
+      nativeReportItems,
+      deletedReportIds,
+      analysisReport,
+      nativeData.baseCleaningScore,
+      computeRemainingTotals,
+    ],
   );
 
   const handleSelectTab = useCallback(
