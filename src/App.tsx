@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { TEMP_DEMO_DATA } from './data/demoData';
 import { REPORT_ITEMS } from './data/reportItems';
-import { runReportAnalysisEngine } from './services/analysis/engine';
+import { runReportStorageAnalysis } from './services/analysis/engine';
 import type {
   ActiveTab,
   LastScanRecord,
@@ -11,16 +11,10 @@ import type {
   ScanState,
 } from './types/storage';
 import {
-  clearDeletedReportIds,
-  loadOnboardingCompleted,
-  saveDeletedReportIds,
-  saveOnboardingCompleted,
-} from './utils/storage';
-import {
-  calculateRemainingTotals,
+  calculateRecoverableGb,
   calculateStorageUsedPercent,
   calculateUsedGb,
-} from './utils/report';
+} from './utils/storage';
 import { AmbientParticles } from './components/AmbientParticles';
 import { DashboardView } from './components/DashboardView';
 import { NavigationBar } from './components/NavigationBar';
@@ -43,7 +37,24 @@ const KEY_REDUCED_MOTION = 'clean_studio_ios_reduced_motion';
 const KEY_GLOW = 'clean_studio_ios_glow';
 const KEY_LAST_SCAN = 'clean_studio_ios_last_scan';
 const KEY_DELETED_REPORT_IDS = 'clean_studio_ios_deleted_report_ids';
+const KEY_ONBOARDING_COMPLETED = 'clean_studio_ios_onboarding_completed';
 const TAB_ORDER: ActiveTab[] = ['home', 'scan', 'photos', 'results', 'profile'];
+
+function loadOnboardingCompleted(): boolean {
+  try {
+    return localStorage.getItem(KEY_ONBOARDING_COMPLETED) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function saveOnboardingCompleted(completed: boolean): void {
+  try {
+    localStorage.setItem(KEY_ONBOARDING_COMPLETED, String(completed));
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 function shouldAutoStartScan(): boolean {
   try {
@@ -263,15 +274,28 @@ export default function App() {
   const unreadCount = notifications.filter((n) => !n.read).length;
   const usedGb = calculateUsedGb(nativeData.categories);
   const usedPercent = calculateStorageUsedPercent(usedGb, nativeData.totalGb);
-  const analysisReport = runReportAnalysisEngine(nativeReportItems, deletedReportIds, unreadCount);
+  const analysisReport = runReportStorageAnalysis({
+    items: nativeReportItems,
+    deletedIds: deletedReportIds,
+    usagePercent: usedPercent,
+  });
 
   const isFullscreenScan = activeTab === 'scan' && scanState === 'scanning';
   const isCategoryActionMode = activeTab === 'results' && activeReportCategory !== null;
   const hideBottomNav = isFullscreenScan || isCategoryActionMode;
 
+  const computeRemainingTotals = useCallback(
+    (items: typeof nativeReportItems, deleted: Set<string>) => {
+      const remaining = items.filter((item) => !deleted.has(item.id));
+      const totalGb = calculateRecoverableGb(remaining, new Set<string>());
+      return { totalGb, remainingCount: remaining.length };
+    },
+    [],
+  );
+
   const handleSelectReportCategory = useCallback(
     (category: ReportCategoryId) => {
-      const totals = calculateRemainingTotals(nativeReportItems, deletedReportIds);
+      const totals = computeRemainingTotals(nativeReportItems, deletedReportIds);
       setLastScan({
         completedAtIso: new Date().toISOString(),
         recoverableGb: totals.totalGb,
@@ -283,7 +307,7 @@ export default function App() {
       setActiveReportCategory(category);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     },
-    [nativeReportItems, deletedReportIds, analysisReport.health.score],
+    [nativeReportItems, deletedReportIds, analysisReport.health.score, computeRemainingTotals],
   );
 
   const handleSelectTab = useCallback(
@@ -321,7 +345,7 @@ export default function App() {
 
   const handleScanComplete = useCallback(() => {
     const empty = new Set<string>();
-    const totals = calculateRemainingTotals(nativeReportItems, empty);
+    const totals = computeRemainingTotals(nativeReportItems, empty);
     const record: LastScanRecord = {
       completedAtIso: new Date().toISOString(),
       recoverableGb: totals.totalGb,
@@ -330,21 +354,24 @@ export default function App() {
     };
     setLastScan(record);
     setDeletedReportIds(empty);
-    saveDeletedReportIds(empty);
-    clearDeletedReportIds();
+    try {
+      localStorage.removeItem(KEY_DELETED_REPORT_IDS);
+    } catch {
+      // Ignore storage errors.
+    }
     setScanState('idle');
     setScanDirection('right');
     setActiveTab('results');
     setActiveReportCategory(null);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [nativeReportItems]);
+  }, [nativeReportItems, computeRemainingTotals]);
 
   const handleDeleteReportItems = useCallback(
     (ids: string[]) => {
       setDeletedReportIds((prev) => {
         const next = new Set(prev);
         for (const id of ids) next.add(id);
-        const updatedTotals = calculateRemainingTotals(nativeReportItems, next);
+        const updatedTotals = computeRemainingTotals(nativeReportItems, next);
         setLastScan((current) => {
           if (!current) return current;
           const itemsFound = updatedTotals.remainingCount;
@@ -362,12 +389,12 @@ export default function App() {
         return next;
       });
     },
-    [nativeReportItems, nativeData.totalGb],
+    [nativeReportItems, nativeData.totalGb, computeRemainingTotals],
   );
 
   const handleRestoreReportItems = useCallback(() => {
     const empty = new Set<string>();
-    const totals = calculateRemainingTotals(nativeReportItems, empty);
+    const totals = computeRemainingTotals(nativeReportItems, empty);
     setDeletedReportIds(empty);
     setLastScan((current) => {
       if (!current) return current;
@@ -378,7 +405,7 @@ export default function App() {
         cleaningScore: 94,
       };
     });
-  }, [nativeReportItems]);
+  }, [nativeReportItems, computeRemainingTotals]);
 
   const handleSkipOnboarding = useCallback(() => {
     saveOnboardingCompleted(true);
