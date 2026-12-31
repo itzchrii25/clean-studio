@@ -18,12 +18,7 @@ import type {
   ReportItem,
 } from '../types/storage';
 import { triggerHaptic } from '../utils/haptics';
-import {
-  calculateRemainingTotals,
-  formatCount,
-  formatLastScanLabel,
-  formatSizeFromMb,
-} from '../utils/storage';
+import { formatCount, formatGb, formatLastScanLabel } from '../utils/storage';
 import { AnimatedNumber } from './AnimatedNumber';
 import { ParticleBurst } from './ParticleBurst';
 import { ReportCategoryView } from './ReportCategoryView';
@@ -50,6 +45,40 @@ const REPORT_ICONS: Record<ReportCategoryId, typeof Images> = {
   large_videos: Film,
   other_files: FolderArchive,
 };
+
+function formatSizeFromMb(mb: number): string {
+  if (!Number.isFinite(mb) || mb <= 0) return '0 MB';
+  if (mb >= 1024) return `${formatGb(mb / 1024)} GB`;
+  return `${Math.round(mb)} MB`;
+}
+
+function calculateRemainingTotals(
+  items: ReportItem[],
+  deletedIds: Set<string>,
+  category?: ReportCategoryId,
+) {
+  const filtered = items.filter(
+    (item) =>
+      item &&
+      !deletedIds.has(item.id) &&
+      (category ? item.category === category : true),
+  );
+  const totalMb = filtered.reduce(
+    (sum, item) => sum + (typeof item.sizeMb === 'number' ? item.sizeMb : 0),
+    0,
+  );
+  const representedCount = filtered.reduce(
+    (sum, item) =>
+      sum +
+      (typeof item.count === 'number' && item.count > 0 ? item.count : 1),
+    0,
+  );
+  return {
+    totalMb,
+    totalGb: Number((totalMb / 1024).toFixed(2)),
+    representedCount,
+  };
+}
 
 export function ScanResultsView({
   data,
