@@ -35,6 +35,57 @@ const KEY_DELETED_REPORT_IDS = 'clean_studio_ios_deleted_report_ids';
 const KEY_ONBOARDING_COMPLETED = 'clean_studio_ios_onboarding_completed';
 const TAB_ORDER: ActiveTab[] = ['home', 'scan', 'photos', 'results', 'profile'];
 
+class ViewErrorBoundary extends React.Component<
+  { children: React.ReactNode; onResetTab?: () => void },
+  { error: Error | null; stack: string }
+> {
+  constructor(props: { children: React.ReactNode; onResetTab?: () => void }) {
+    super(props);
+    this.state = { error: null, stack: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    this.setState({ stack: info.componentStack || '' });
+  }
+
+  componentDidUpdate(prevProps: { children: React.ReactNode }) {
+    if (prevProps.children !== this.props.children && this.state.error) {
+      this.setState({ error: null, stack: '' });
+    }
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="rounded-2xl border border-red-400/40 bg-red-950/40 p-4 text-white">
+          <div className="mb-1.5 text-sm font-bold text-red-200">
+            Errore nella vista corrente
+          </div>
+          <pre className="whitespace-pre-wrap break-words text-xs text-red-100">
+            {this.state.error.message}
+            {this.state.stack ? `\n${this.state.stack}` : ''}
+          </pre>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ error: null, stack: '' });
+              this.props.onResetTab?.();
+            }}
+            className="mt-3 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
+          >
+            Torna a Home
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function loadOnboardingCompleted(): boolean {
   try {
     return localStorage.getItem(KEY_ONBOARDING_COMPLETED) === 'true';
@@ -67,8 +118,11 @@ function loadLastScan(): LastScanRecord | null {
     if (
       typeof parsed.completedAtIso === 'string' &&
       typeof parsed.recoverableGb === 'number' &&
+      Number.isFinite(parsed.recoverableGb) &&
       typeof parsed.itemsFound === 'number' &&
-      typeof parsed.cleaningScore === 'number'
+      Number.isFinite(parsed.itemsFound) &&
+      typeof parsed.cleaningScore === 'number' &&
+      Number.isFinite(parsed.cleaningScore)
     ) {
       return parsed as LastScanRecord;
     }
@@ -98,6 +152,81 @@ function shouldForceOnboarding(): boolean {
   }
 }
 
+function buildFallbackReport(baseScore: number): AnalysisReport {
+  return {
+    isSimulated: true,
+    findings: [],
+    findingKindsPresent: [],
+    health: {
+      score: Number.isFinite(baseScore) ? baseScore : 84,
+      label: 'Buono',
+      explanation: 'Stima dello spazio disponibile al momento.',
+      disclaimer: 'Stima dimostrativa Clean Studio · Non è una misura ufficiale di Apple.',
+      factors: [],
+    },
+    recommendations: [],
+    insights: [],
+    totalRecoverableMb: 0,
+    totalRecoverableGb: 0,
+    totalItemsCount: 0,
+  };
+}
+
+function normalizeAnalysisReport(
+  raw: unknown,
+  fallbackScore: number,
+): AnalysisReport {
+  const fallback = buildFallbackReport(fallbackScore);
+  if (!raw || typeof raw !== 'object') return fallback;
+
+  const candidate = raw as Partial<AnalysisReport>;
+  const rawHealth = candidate.health as Partial<AnalysisReport['health']> | undefined;
+
+  const score =
+    typeof rawHealth?.score === 'number' && Number.isFinite(rawHealth.score)
+      ? rawHealth.score
+      : fallback.health.score;
+
+  return {
+    isSimulated:
+      typeof candidate.isSimulated === 'boolean' ? candidate.isSimulated : fallback.isSimulated,
+    findings: Array.isArray(candidate.findings) ? candidate.findings : [],
+    findingKindsPresent: Array.isArray(candidate.findingKindsPresent)
+      ? candidate.findingKindsPresent
+      : [],
+    health: {
+      score,
+      label:
+        typeof rawHealth?.label === 'string' && rawHealth.label.length > 0
+          ? rawHealth.label
+          : fallback.health.label,
+      explanation:
+        typeof rawHealth?.explanation === 'string'
+          ? rawHealth.explanation
+          : fallback.health.explanation,
+      disclaimer:
+        typeof rawHealth?.disclaimer === 'string'
+          ? rawHealth.disclaimer
+          : fallback.health.disclaimer,
+      factors: Array.isArray(rawHealth?.factors) ? rawHealth.factors : [],
+    },
+    recommendations: Array.isArray(candidate.recommendations) ? candidate.recommendations : [],
+    insights: Array.isArray(candidate.insights) ? candidate.insights : [],
+    totalRecoverableMb:
+      typeof candidate.totalRecoverableMb === 'number' && Number.isFinite(candidate.totalRecoverableMb)
+        ? candidate.totalRecoverableMb
+        : 0,
+    totalRecoverableGb:
+      typeof candidate.totalRecoverableGb === 'number' && Number.isFinite(candidate.totalRecoverableGb)
+        ? candidate.totalRecoverableGb
+        : 0,
+    totalItemsCount:
+      typeof candidate.totalItemsCount === 'number' && Number.isFinite(candidate.totalItemsCount)
+        ? candidate.totalItemsCount
+        : 0,
+  };
+}
+
 export default function App() {
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
     if (shouldForceOnboarding()) return true;
@@ -122,7 +251,9 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState<boolean>(false);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
-    IPHONE_DEMO_DATA.notifications.map((n) => ({ ...n })),
+    Array.isArray(IPHONE_DEMO_DATA.notifications)
+      ? IPHONE_DEMO_DATA.notifications.map((n) => ({ ...n }))
+      : [],
   );
 
   const [prefs, setPrefs] = useState<ScanPreferences>({
@@ -133,7 +264,9 @@ export default function App() {
   });
 
   const [nativeData, setNativeData] = useState(IPHONE_DEMO_DATA);
-  const [nativeReportItems, setNativeReportItems] = useState(REPORT_ITEMS);
+  const [nativeReportItems, setNativeReportItems] = useState(() =>
+    Array.isArray(REPORT_ITEMS) ? REPORT_ITEMS : [],
+  );
   const [photoPermission, setPhotoPermission] = useState<string>('unavailable');
   const [nativeError, setNativeError] = useState<string | null>(null);
 
@@ -157,22 +290,26 @@ export default function App() {
   });
 
   const runNativeLibrarySync = useCallback(async (requestIfNeeded: boolean) => {
-    const bridge = NativeModules.defaultNativeBridge;
-    if (!bridge || !bridge.isAvailable()) {
-      setPhotoPermission('unavailable');
-      return;
-    }
-
     try {
+      const bridge = NativeModules.defaultNativeBridge;
+      if (!bridge || typeof bridge.isAvailable !== 'function' || !bridge.isAvailable()) {
+        setPhotoPermission('unavailable');
+        return;
+      }
+
       setNativeError(null);
       let status = NativeModules.getPhotoPermissionStatus
         ? await NativeModules.getPhotoPermissionStatus(bridge)
         : 'unavailable';
 
-      if (status === 'not_determined' && requestIfNeeded && NativeModules.requestPhotoLibraryPermission) {
+      if (
+        status === 'not_determined' &&
+        requestIfNeeded &&
+        NativeModules.requestPhotoLibraryPermission
+      ) {
         status = await NativeModules.requestPhotoLibraryPermission(bridge);
       }
-      setPhotoPermission(status);
+      setPhotoPermission(String(status || 'unavailable'));
 
       if (status !== 'authorized' && status !== 'limited') {
         return;
@@ -190,7 +327,7 @@ export default function App() {
       const scanFn = (NativeModules as Record<string, unknown>).performNativeScan;
       if (typeof scanFn === 'function') {
         const adaptedItems = scanFn({
-          photos: photoResult.assets ?? [],
+          photos: Array.isArray(photoResult?.assets) ? photoResult.assets : [],
           videos: [],
         });
 
@@ -198,7 +335,10 @@ export default function App() {
           setNativeReportItems(adaptedItems as typeof REPORT_ITEMS);
           setNativeData((prev) => ({
             ...prev,
-            totalPhotos: photoResult.totalAvailable ?? photoResult.assets.length,
+            totalPhotos:
+              typeof photoResult?.totalAvailable === 'number'
+                ? photoResult.totalAvailable
+                : photoResult?.assets?.length ?? prev.totalPhotos,
           }));
         }
       }
@@ -277,39 +417,39 @@ export default function App() {
   }, [showOnboarding, showSplash]);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-  const usedGb = calculateUsedGb(nativeData.categories);
-  const usedPercent = calculateUsagePercent(usedGb, nativeData.totalGb);
 
-  const fallbackAnalysisReport = useMemo<AnalysisReport>(
-    () => ({
-      isSimulated: true,
-      findings: [],
-      findingKindsPresent: [],
-      health: {
-        score: nativeData.baseCleaningScore ?? 84,
-        label: 'Buono',
-        explanation: 'Stima dello spazio disponibile al momento.',
-        disclaimer: 'Stima dimostrativa Clean Studio · Non è una misura ufficiale di Apple.',
-        factors: [],
-      },
-      recommendations: [],
-      insights: [],
-      totalRecoverableMb: 0,
-      totalRecoverableGb: 0,
-      totalItemsCount: 0,
-    }),
-    [nativeData.baseCleaningScore],
-  );
+  const { usedGb, usedPercent } = useMemo(() => {
+    try {
+      const safeCategories = Array.isArray(nativeData?.categories) ? nativeData.categories : [];
+      const totalGb =
+        typeof nativeData?.totalGb === 'number' && nativeData.totalGb > 0
+          ? nativeData.totalGb
+          : 128;
+      const used = calculateUsedGb(safeCategories);
+      const pct = calculateUsagePercent(used, totalGb);
+      return {
+        usedGb: Number.isFinite(used) ? used : 0,
+        usedPercent: Number.isFinite(pct) ? pct : 0,
+      };
+    } catch {
+      return { usedGb: 0, usedPercent: 0 };
+    }
+  }, [nativeData]);
+
+  const baseCleaningScore =
+    typeof nativeData?.baseCleaningScore === 'number' && Number.isFinite(nativeData.baseCleaningScore)
+      ? nativeData.baseCleaningScore
+      : 84;
 
   const analysisReport = useMemo<AnalysisReport>(() => {
     try {
-      const report = runSmartStorageAnalysis(nativeReportItems, deletedReportIds, usedPercent);
-      if (!report || !report.health) return fallbackAnalysisReport;
-      return report;
+      const safeItems = Array.isArray(nativeReportItems) ? nativeReportItems : [];
+      const raw = runSmartStorageAnalysis(safeItems, deletedReportIds, usedPercent);
+      return normalizeAnalysisReport(raw, baseCleaningScore);
     } catch {
-      return fallbackAnalysisReport;
+      return buildFallbackReport(baseCleaningScore);
     }
-  }, [nativeReportItems, deletedReportIds, usedPercent, fallbackAnalysisReport]);
+  }, [nativeReportItems, deletedReportIds, usedPercent, baseCleaningScore]);
 
   const isFullscreenScan = activeTab === 'scan' && scanState === 'scanning';
   const isCategoryActionMode = activeTab === 'results' && activeReportCategory !== null;
@@ -317,9 +457,17 @@ export default function App() {
 
   const computeRemainingTotals = useCallback(
     (items: typeof nativeReportItems, deleted: Set<string>) => {
-      const remaining = items.filter((item) => !deleted.has(item.id));
-      const totalGb = calculateRecoverableGb(remaining, new Set<string>());
-      return { totalGb, remainingCount: remaining.length };
+      try {
+        const safeItems = Array.isArray(items) ? items : [];
+        const remaining = safeItems.filter((item) => item && !deleted.has(item.id));
+        const totalGb = calculateRecoverableGb(remaining, new Set<string>());
+        return {
+          totalGb: Number.isFinite(totalGb) ? totalGb : 0,
+          remainingCount: remaining.length,
+        };
+      } catch {
+        return { totalGb: 0, remainingCount: 0 };
+      }
     },
     [],
   );
@@ -327,25 +475,18 @@ export default function App() {
   const handleSelectReportCategory = useCallback(
     (category: ReportCategoryId) => {
       const totals = computeRemainingTotals(nativeReportItems, deletedReportIds);
-      const fallbackScore = nativeData.baseCleaningScore ?? 84;
       setLastScan({
         completedAtIso: new Date().toISOString(),
         recoverableGb: totals.totalGb,
         itemsFound: totals.remainingCount,
-        cleaningScore: analysisReport?.health?.score ?? fallbackScore,
+        cleaningScore: analysisReport.health.score,
       });
       setScanDirection('right');
       setActiveTab('results');
       setActiveReportCategory(category);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     },
-    [
-      nativeReportItems,
-      deletedReportIds,
-      analysisReport,
-      nativeData.baseCleaningScore,
-      computeRemainingTotals,
-    ],
+    [nativeReportItems, deletedReportIds, analysisReport.health.score, computeRemainingTotals],
   );
 
   const handleSelectTab = useCallback(
@@ -412,10 +553,11 @@ export default function App() {
         const updatedTotals = computeRemainingTotals(nativeReportItems, next);
         setLastScan((current) => {
           if (!current) return current;
+          const totalGb = nativeData.totalGb > 0 ? nativeData.totalGb : 128;
           const itemsFound = updatedTotals.remainingCount;
           const cleaningScore = Math.min(
             99,
-            Math.max(85, Math.round(94 + (updatedTotals.totalGb / nativeData.totalGb) * 1.5)),
+            Math.max(85, Math.round(94 + (updatedTotals.totalGb / totalGb) * 1.5)),
           );
           return {
             ...current,
@@ -533,74 +675,81 @@ export default function App() {
             activeTab === 'results' && activeReportCategory ? 'pb-4' : 'pb-6'
           }`}
         >
-          {activeTab === 'home' && (
-            <DashboardView
-              data={nativeData}
-              usedGb={usedGb}
-              usedPercent={usedPercent}
-              lastScan={lastScan}
-              unreadCount={unreadCount}
-              reducedMotion={reducedMotion}
-              glowIntensity={glowIntensity}
-              onStartScan={handleStartScan}
-              onOpenPhotos={() => handleSelectTab('photos')}
-              onSelectCategory={handleSelectReportCategory}
-              onOpenNotifications={() => setNotificationsOpen(true)}
-              onOpenProfile={() => handleSelectTab('profile')}
-            />
-          )}
+          <ViewErrorBoundary
+            onResetTab={() => {
+              setActiveTab('home');
+              setActiveReportCategory(null);
+            }}
+          >
+            {activeTab === 'home' && (
+              <DashboardView
+                data={nativeData}
+                usedGb={usedGb}
+                usedPercent={usedPercent}
+                lastScan={lastScan}
+                unreadCount={unreadCount}
+                reducedMotion={reducedMotion}
+                glowIntensity={glowIntensity}
+                onStartScan={handleStartScan}
+                onOpenPhotos={() => handleSelectTab('photos')}
+                onSelectCategory={handleSelectReportCategory}
+                onOpenNotifications={() => setNotificationsOpen(true)}
+                onOpenProfile={() => handleSelectTab('profile')}
+              />
+            )}
 
-          {activeTab === 'scan' && (
-            <SmartScanView
-              data={nativeData}
-              isScanning={scanState === 'scanning'}
-              reducedMotion={reducedMotion}
-              glowIntensity={glowIntensity}
-              onStartScan={handleStartScan}
-              onCancelScan={handleCancelScan}
-              onScanComplete={handleScanComplete}
-            />
-          )}
+            {activeTab === 'scan' && (
+              <SmartScanView
+                data={nativeData}
+                isScanning={scanState === 'scanning'}
+                reducedMotion={reducedMotion}
+                glowIntensity={glowIntensity}
+                onStartScan={handleStartScan}
+                onCancelScan={handleCancelScan}
+                onScanComplete={handleScanComplete}
+              />
+            )}
 
-          {activeTab === 'photos' && (
-            <PhotosView data={nativeData} reducedMotion={reducedMotion} />
-          )}
+            {activeTab === 'photos' && (
+              <PhotosView data={nativeData} reducedMotion={reducedMotion} />
+            )}
 
-          {activeTab === 'results' && (
-            <ScanResultsView
-              data={nativeData}
-              reportItems={nativeReportItems}
-              deletedIds={deletedReportIds}
-              activeCategory={activeReportCategory}
-              lastScan={lastScan}
-              scanDirection={scanDirection}
-              reducedMotion={reducedMotion}
-              onSelectCategory={(cat) => {
-                setScanDirection('right');
-                setActiveReportCategory(cat);
-                window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-              }}
-              onDeleteItems={handleDeleteReportItems}
-              onRestoreItems={handleRestoreReportItems}
-              onStartScan={handleStartScan}
-            />
-          )}
+            {activeTab === 'results' && (
+              <ScanResultsView
+                data={nativeData}
+                reportItems={nativeReportItems}
+                deletedIds={deletedReportIds}
+                activeCategory={activeReportCategory}
+                lastScan={lastScan}
+                scanDirection={scanDirection}
+                reducedMotion={reducedMotion}
+                onSelectCategory={(cat) => {
+                  setScanDirection('right');
+                  setActiveReportCategory(cat);
+                  window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+                }}
+                onDeleteItems={handleDeleteReportItems}
+                onRestoreItems={handleRestoreReportItems}
+                onStartScan={handleStartScan}
+              />
+            )}
 
-          {activeTab === 'profile' && (
-            <ProfileView
-              data={nativeData}
-              prefs={prefs}
-              reducedMotion={reducedMotion}
-              glowIntensity={glowIntensity}
-              onUpdatePrefs={handleUpdatePrefs}
-              onToggleReducedMotion={() => setReducedMotion((v) => !v)}
-              onToggleGlowIntensity={() =>
-                setGlowIntensity((g) => (g === 'vivid' ? 'soft' : 'vivid'))
-              }
-              onReplaySplash={() => setShowSplash(true)}
-              onReplayOnboarding={() => setShowOnboarding(true)}
-            />
-          )}
+            {activeTab === 'profile' && (
+              <ProfileView
+                data={nativeData}
+                prefs={prefs}
+                reducedMotion={reducedMotion}
+                glowIntensity={glowIntensity}
+                onUpdatePrefs={handleUpdatePrefs}
+                onToggleReducedMotion={() => setReducedMotion((v) => !v)}
+                onToggleGlowIntensity={() =>
+                  setGlowIntensity((g) => (g === 'vivid' ? 'soft' : 'vivid'))
+                }
+                onReplaySplash={() => setShowSplash(true)}
+                onReplayOnboarding={() => setShowOnboarding(true)}
+              />
+            )}
+          </ViewErrorBoundary>
         </main>
 
         <NavigationBar
