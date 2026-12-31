@@ -10,10 +10,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type {
+  ActiveTab,
   AnalysisFindingKind,
   IPhoneDemoData,
   LastScanRecord,
-  NavTab,
   ReportCategoryId,
 } from '../types/storage';
 import type { AnalysisReport } from '../services/analysis/types';
@@ -32,13 +32,15 @@ import { StorageRing } from './StorageRing';
 
 interface DashboardViewProps {
   data: IPhoneDemoData;
-  analysis: AnalysisReport;
+  analysis?: AnalysisReport | null;
+  usedGb?: number;
+  usedPercent?: number;
   unreadCount: number;
   lastScan: LastScanRecord | null;
   reducedMotion: boolean;
   glowIntensity: 'soft' | 'vivid';
   onStartScan: () => void;
-  onNavigateTab: (tab: NavTab) => void;
+  onNavigateTab: (tab: ActiveTab) => void;
   onReviewCategory: (category: ReportCategoryId) => void;
   onOpenNotifications: () => void;
   onOpenProfile: () => void;
@@ -54,6 +56,8 @@ function getRecommendationIcon(kind: AnalysisFindingKind) {
 export function DashboardView({
   data,
   analysis,
+  usedGb: usedGbProp,
+  usedPercent: usedPercentProp,
   unreadCount,
   lastScan,
   reducedMotion,
@@ -64,14 +68,22 @@ export function DashboardView({
   onOpenNotifications,
   onOpenProfile,
 }: DashboardViewProps) {
-  const usedGb = calculateUsedGb(data.categories);
-  const freeGb = calculateFreeGb(data.totalGb, usedGb);
-  const usedPercent = calculateUsagePercent(usedGb, data.totalGb);
+  const safeCategories = Array.isArray(data?.categories) ? data.categories : [];
+  const totalGb = typeof data?.totalGb === 'number' && data.totalGb > 0 ? data.totalGb : 128;
+  const usedGb =
+    typeof usedGbProp === 'number' && Number.isFinite(usedGbProp)
+      ? usedGbProp
+      : calculateUsedGb(safeCategories);
+  const freeGb = calculateFreeGb(totalGb, usedGb);
+  const usedPercent =
+    typeof usedPercentProp === 'number' && Number.isFinite(usedPercentProp)
+      ? usedPercentProp
+      : calculateUsagePercent(usedGb, totalGb);
   const lastScanText = formatLastScanLabel(lastScan?.completedAtIso ?? null);
+  const recommendations = Array.isArray(analysis?.recommendations) ? analysis.recommendations : [];
 
   return (
     <div className="flex flex-col gap-5 pb-4">
-      {/* Calm Header Bar */}
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <CleanLogo size={34} glowPulse={false} />
@@ -88,9 +100,7 @@ export function DashboardView({
               onOpenNotifications();
             }}
             aria-label={
-              unreadCount > 0
-                ? `Notifiche, ${unreadCount} non lette`
-                : 'Notifiche'
+              unreadCount > 0 ? `Notifiche, ${unreadCount} non lette` : 'Notifiche'
             }
             className="magnetic-btn relative flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.08] bg-[#151A21]/80 text-[#C8D4E3] backdrop-blur-xl hover:bg-[#1C232D] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#65EACB]/60"
           >
@@ -117,7 +127,6 @@ export function DashboardView({
         </div>
       </header>
 
-      {/* Personalized Greeting */}
       <div
         className={reducedMotion ? 'pt-0.5' : 'animate-fade-up pt-0.5'}
         style={{ animationDelay: '30ms' }}
@@ -128,7 +137,6 @@ export function DashboardView({
         </h1>
       </div>
 
-      {/* Protagonist Storage Liquid Ring Card */}
       <section
         aria-label="Panoramica dello spazio su iPhone"
         className={`ios-card smooth-card rounded-[32px] px-5 pt-6 pb-5 ${
@@ -139,14 +147,14 @@ export function DashboardView({
         <StorageRing
           usedGb={usedGb}
           freeGb={freeGb}
-          totalGb={data.totalGb}
+          totalGb={totalGb}
           usedPercent={usedPercent}
           reducedMotion={reducedMotion}
           glowIntensity={glowIntensity}
         />
 
         <p className="mt-2 text-center text-[13px] font-medium text-[#B8C6D6]">
-          {data.deviceName} · Spazio ordinato ed equilibrato
+          {data?.deviceName ?? 'iPhone'} · Spazio ordinato ed equilibrato
         </p>
 
         <div className="mt-4 grid grid-cols-2 divide-x divide-white/[0.08] border-t border-white/[0.07] pt-3.5 text-center">
@@ -177,10 +185,8 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Animated Storage Health Score (0-100) */}
-      <StorageHealthCard health={analysis.health} reducedMotion={reducedMotion} />
+      <StorageHealthCard health={analysis?.health ?? null} reducedMotion={reducedMotion} />
 
-      {/* Last Scan Status Row */}
       <button
         type="button"
         onClick={() => {
@@ -206,7 +212,6 @@ export function DashboardView({
         </span>
       </button>
 
-      {/* Smart Recommendations Section with Direct Review Links to Results */}
       <section
         aria-label="Suggerimenti intelligenti"
         className={`space-y-2.5 ${reducedMotion ? '' : 'animate-fade-up'}`}
@@ -222,13 +227,13 @@ export function DashboardView({
           <span className="text-[11px] text-[#6F7E91]">Analisi demo</span>
         </div>
 
-        {analysis.recommendations.length === 0 ? (
+        {recommendations.length === 0 ? (
           <div className="ios-card rounded-[24px] px-4 py-5 text-center text-[13px] text-[#9AA8B8]">
             Tutto in ordine — nessun suggerimento demo in sospeso.
           </div>
         ) : (
           <div className="space-y-2.5">
-            {analysis.recommendations.map((rec) => {
+            {recommendations.map((rec) => {
               const Icon = getRecommendationIcon(rec.kind);
               return (
                 <article
@@ -266,7 +271,6 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Calm Primary Action Button */}
       <button
         type="button"
         onClick={() => {
