@@ -172,10 +172,7 @@ function buildFallbackReport(baseScore: number): AnalysisReport {
   };
 }
 
-function normalizeAnalysisReport(
-  raw: unknown,
-  fallbackScore: number,
-): AnalysisReport {
+function normalizeAnalysisReport(raw: unknown, fallbackScore: number): AnalysisReport {
   const fallback = buildFallbackReport(fallbackScore);
   if (!raw || typeof raw !== 'object') return fallback;
 
@@ -684,6 +681,7 @@ export default function App() {
             {activeTab === 'home' && (
               <DashboardView
                 data={nativeData}
+                analysis={analysisReport}
                 usedGb={usedGb}
                 usedPercent={usedPercent}
                 lastScan={lastScan}
@@ -691,8 +689,8 @@ export default function App() {
                 reducedMotion={reducedMotion}
                 glowIntensity={glowIntensity}
                 onStartScan={handleStartScan}
-                onOpenPhotos={() => handleSelectTab('photos')}
-                onSelectCategory={handleSelectReportCategory}
+                onNavigateTab={handleSelectTab}
+                onReviewCategory={handleSelectReportCategory}
                 onOpenNotifications={() => setNotificationsOpen(true)}
                 onOpenProfile={() => handleSelectTab('profile')}
               />
