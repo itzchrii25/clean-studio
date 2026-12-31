@@ -321,7 +321,8 @@ export default function App() {
         includeThumbnails: true,
       });
 
-      const scanFn = (NativeModules as Record<string, unknown>).performNativeScan;
+      const nativeMod = NativeModules as Record<string, unknown>;
+      const scanFn = nativeMod.performNativeScan;
       if (typeof scanFn === 'function') {
         const adaptedItems = scanFn({
           photos: Array.isArray(photoResult?.assets) ? photoResult.assets : [],
