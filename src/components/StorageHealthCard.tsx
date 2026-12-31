@@ -17,7 +17,10 @@ const FALLBACK_HEALTH: StorageHealthScore = {
 };
 
 export function StorageHealthCard({ health, reducedMotion }: StorageHealthCardProps) {
-  const safeHealth = health && typeof health.score === 'number' ? health : FALLBACK_HEALTH;
+  const safeHealth =
+    health && typeof health.score === 'number' && Number.isFinite(health.score)
+      ? health
+      : FALLBACK_HEALTH;
   const safeFactors = Array.isArray(safeHealth.factors) ? safeHealth.factors : [];
 
   const [animatedScore, setAnimatedScore] = useState<number>(
