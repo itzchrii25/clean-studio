@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IPHONE_DEMO_DATA } from './data/demoData';
 import { REPORT_ITEMS } from './data/reportItems';
 import { runSmartStorageAnalysis } from './services/analysis/engine';
+import type { AnalysisReport } from './services/analysis/types';
 import type {
   ActiveTab,
   LastScanRecord,
@@ -278,13 +279,37 @@ export default function App() {
   const unreadCount = notifications.filter((n) => !n.read).length;
   const usedGb = calculateUsedGb(nativeData.categories);
   const usedPercent = calculateUsagePercent(usedGb, nativeData.totalGb);
-  const analysisReport = useMemo(() => {
+
+  const fallbackAnalysisReport = useMemo<AnalysisReport>(
+    () => ({
+      isSimulated: true,
+      findings: [],
+      findingKindsPresent: [],
+      health: {
+        score: nativeData.baseCleaningScore ?? 84,
+        label: 'Buono',
+        explanation: 'Stima dello spazio disponibile al momento.',
+        disclaimer: 'Stima dimostrativa Clean Studio · Non è una misura ufficiale di Apple.',
+        factors: [],
+      },
+      recommendations: [],
+      insights: [],
+      totalRecoverableMb: 0,
+      totalRecoverableGb: 0,
+      totalItemsCount: 0,
+    }),
+    [nativeData.baseCleaningScore],
+  );
+
+  const analysisReport = useMemo<AnalysisReport>(() => {
     try {
-      return runSmartStorageAnalysis(nativeReportItems, deletedReportIds, usedPercent);
+      const report = runSmartStorageAnalysis(nativeReportItems, deletedReportIds, usedPercent);
+      if (!report || !report.health) return fallbackAnalysisReport;
+      return report;
     } catch {
-      return null;
+      return fallbackAnalysisReport;
     }
-  }, [nativeReportItems, deletedReportIds, usedPercent]);
+  }, [nativeReportItems, deletedReportIds, usedPercent, fallbackAnalysisReport]);
 
   const isFullscreenScan = activeTab === 'scan' && scanState === 'scanning';
   const isCategoryActionMode = activeTab === 'results' && activeReportCategory !== null;
