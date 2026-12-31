@@ -715,6 +715,7 @@ export default function App() {
             {activeTab === 'results' && (
               <ScanResultsView
                 data={nativeData}
+                analysis={analysisReport}
                 reportItems={nativeReportItems}
                 deletedIds={deletedReportIds}
                 activeCategory={activeReportCategory}
@@ -729,6 +730,7 @@ export default function App() {
                 onDeleteItems={handleDeleteReportItems}
                 onRestoreItems={handleRestoreReportItems}
                 onStartScan={handleStartScan}
+                onNavigateTab={handleSelectTab}
               />
             )}
 
