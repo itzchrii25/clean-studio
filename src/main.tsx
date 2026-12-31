@@ -31,15 +31,19 @@ window.addEventListener('unhandledrejection', (event) => {
 
 class RootErrorBoundary extends React.Component<
   { children: React.ReactNode },
-  { error: Error | null }
+  { error: Error | null; info: string }
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { error: null };
+    this.state = { error: null, info: '' };
   }
 
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    this.setState({ info: info.componentStack || '' });
   }
 
   render() {
@@ -51,7 +55,7 @@ class RootErrorBoundary extends React.Component<
             <pre className="whitespace-pre-wrap break-words text-xs text-red-100">
               {this.state.error.message}
               {'\n'}
-              {this.state.error.stack || ''}
+              {this.state.info || this.state.error.stack || ''}
             </pre>
           </div>
         </div>
